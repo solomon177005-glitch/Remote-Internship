@@ -1,0 +1,7 @@
+project_id = "internpath"
+
+[functions.analyze-repo]
+verify_jwt = true
+
+[functions.ai-review]
+verify_jwt = true

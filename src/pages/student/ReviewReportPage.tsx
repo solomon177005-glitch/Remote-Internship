@@ -16,6 +16,9 @@ const STATUS_STYLE: Record<string, string> = {
   pending: 'bg-slate-100 text-slate-600',
 };
 
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+
 export default function ReviewReportPage() {
   const { submissionId } = useParams<{ submissionId: string }>();
   const [submission, setSubmission] = useState<Submission | null>(null);
@@ -43,6 +46,30 @@ export default function ReviewReportPage() {
       ]);
       setReview(reviewData);
       setNotes(noteData ?? []);
+
+      // Kick off (or fetch the cached) AI review once the submission exists.
+      if (!reviewData) {
+        try {
+          const { data: session } = await supabase.auth.getSession();
+          const token = session.session?.access_token;
+          if (token) {
+            const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-review`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+                Apikey: SUPABASE_ANON_KEY,
+              },
+              body: JSON.stringify({ submission_id: subData.id }),
+            });
+            const body = await res.json().catch(() => null);
+            if (res.ok && body?.review) setReview(body.review as Review);
+          }
+        } catch {
+          // The page already explains the review is being generated; refresh will pick it up.
+        }
+      }
+
       setLoading(false);
     }
     load();
